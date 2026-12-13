@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff5e8">
+    <title>Plush Pals — Claw Machine</title>
+    <script>
+      (() => {
+        const legacyKey = "plush-pals-collection-v1";
+        const legacyCachePrefix = "plush-pals-shell-";
+        try {
+          window.localStorage.removeItem(legacyKey);
+        } catch (error) {
+          console.warn("Could not remove this game's old saved collection.", error);
+        }
+
+        window.addEventListener("load", () => {
+          const cleanups = [];
+          const isHttpOrigin = window.location.protocol === "http:" || window.location.protocol === "https:";
+          if (isHttpOrigin && "caches" in window) {
+            cleanups.push(window.caches.keys()
+              .then((keys) => Promise.all(keys
+                .filter((key) => key.startsWith(legacyCachePrefix))
+                .map((key) => window.caches.delete(key))))
+              .catch((error) => console.warn("Could not remove this game's old app caches.", error)));
+          }
+
+          if (isHttpOrigin && "serviceWorker" in navigator) {
+            const legacyScriptPath = new URL("./service-worker.js", window.location.href).pathname;
+            cleanups.push(navigator.serviceWorker.getRegistrations()
+              .then((registrations) => Promise.all(registrations
+                .filter((registration) => [registration.active, registration.waiting, registration.installing]
+                  .some((worker) => {
+                    if (!worker) return false;
+                    const scriptUrl = new URL(worker.scriptURL);
+                    return scriptUrl.origin === window.location.origin && scriptUrl.pathname === legacyScriptPath;
+                  }))
+                .map((registration) => registration.unregister())))
+              .catch((error) => console.warn("Could not unregister this game's old service worker.", error)));
+          }
+          Promise.all(cleanups);
+        }, { once: true });
+      })();
+    </script>
+    <link rel="stylesheet" href="styles.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="page-header">
+        <a class="brand" href="#" aria-label="Plush Pals home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>pocket arcade</span>
+        </a>
+        <div class="header-note"><span class="live-dot"></span> A tiny game for a happy day</div>
+      </header>
+
+      <section class="intro" aria-labelledby="game-title">
+        <h1 id="game-title">Plush <span>Pals</span></h1>
+        <p class="intro-copy">Line up the claw, find a good grip, and watch the plush pile settle.</p>
+      </section>
+
+      <section class="game-layout" aria-label="Claw machine game">
+        <div class="machine-column">
+          <div class="machine-topline">
+            <div class="play-mode" aria-label="Unlimited turns">
+              <span class="play-mode-icon" aria-hidden="true">∞</span>
+              <span>UNLIMITED PLAY</span>
+            </div>
+            <div class="prize-counter"><span aria-hidden="true">✿</span> <b id="round-count">0</b> <span>won this game</span></div>
+            <button class="reset-button" id="reset-pile" type="button">
+              <span aria-hidden="true">↻</span> Reset plushies
+            </button>
+          </div>
+
+          <div class="machine" id="machine">
+            <div class="marquee">
+              <div class="marquee-bulbs" aria-hidden="true">✦　✧　✦　✧　✦</div>
+              <div class="marquee-title">PLUSH <span>PALACE</span></div>
+              <div class="marquee-caption">A STACK OF LITTLE WONDERS</div>
+            </div>
+
+            <div class="glass-frame">
+              <div class="glass-window" id="glass-window" aria-label="Claw machine play area">
+                <div class="window-glow" aria-hidden="true"></div>
+                <div class="back-wall" aria-hidden="true"></div>
+                <div class="prize-pile" id="prize-pile" aria-label="Thirty plush prizes resting in a loose pile"></div>
+                <div class="cable" aria-hidden="true"></div>
+                <div class="claw" id="claw" aria-label="Claw position">
+                  <span class="claw-cap"></span>
+                  <span class="claw-neck"></span>
+                  <span class="claw-finger left"></span>
+                  <span class="claw-finger right"></span>
+                  <span class="claw-tip"></span>
+                </div>
+                <div class="chute" aria-label="Prize chute">
+                  <span class="chute-label">PRIZE<br>CHUTE</span>
+                  <span class="chute-mouth"></span>
+                  <span class="chute-star" aria-hidden="true">✦</span>
+                </div>
+                <div class="machine-floor" aria-hidden="true"></div>
+                <div class="glass-shine" aria-hidden="true"></div>
+                <div class="chute-transit-layer" id="chute-transit-layer" aria-hidden="true"></div>
+              </div>
+            </div>
+            <div class="machine-base">
+              <div class="status-screen" id="status" role="status" aria-live="polite">Ready when you are — line up a plush!</div>
+              <div class="control-deck">
+                <div class="joystick" aria-hidden="true"><span></span></div>
+                <div class="deck-instructions"><span>MOVE</span><small>← → &nbsp; / &nbsp; A D</small></div>
+                <button class="drop-button" id="drop-button" type="button"><span>DROP</span><small>SPACE / ENTER</small></button>
+                <div class="deck-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="touch-controls" aria-label="Touch controls">
+            <button type="button" class="move-button" id="move-left" aria-label="Move claw left">←</button>
+            <span class="touch-hint">HOLD TO MOVE</span>
+            <button type="button" class="move-button" id="move-right" aria-label="Move claw right">→</button>
+            <button type="button" class="touch-drop" id="touch-drop">DROP <span>✦</span></button>
+          </div>
+          <p class="keyboard-hint">Move with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>, then press <kbd>Space</kbd> to grab.</p>
+        </div>
+
+        <aside class="collection-panel" aria-labelledby="collection-title">
+          <div class="collection-heading">
+            <div>
+              <h2 id="collection-title">Collection <span class="collection-count" id="collection-count">0</span></h2>
+            </div>
+            <span class="shelf-icon" aria-hidden="true">♡</span>
+          </div>
+          <p class="collection-description">Every pal you win joins your collection for this session.</p>
+          <div class="collection-grid" id="collection-grid" aria-live="polite"></div>
+          <div class="collection-note"><span aria-hidden="true">✧</span> This session only; reload clears the shelf</div>
+          <button class="collection-clear-button" id="clear-collection" type="button" aria-controls="collection-grid">Clear collection</button>
+        </aside>
+      </section>
+      <footer class="page-footer">Made with a little bit of arcade magic <span aria-hidden="true">✦</span></footer>
+    </main>
+    <div class="fallout-layer" id="fallout-layer" aria-hidden="true"></div>
+  </body>
+</html>
